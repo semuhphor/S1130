@@ -27,3 +27,6 @@ files here are never written.
 | File                          | System        | Printer | Cards | Core | Cartridge | Contents / how it was built                                      |
 |-------------------------------|---------------|---------|-------|------|-----------|------------------------------------------------------------------|
 | `dms-r2v12-1403-1442-32k.dsk` | DMS V2 M12    | 1403    | 1442  | 32K  | 000B      | DMS R2V12 rebuilt (`loaddms`) for the 1403, the 1442 and 32K core (core word /0E = /8000). Includes FORTRAN and the assembler. Was `ForReferenceOnly/1130SW/dms.dsk`. The site's default master disk. |
+| `dms-r2v12-1132-1442-32k.dsk` | DMS V2 M12    | 1132    | 1442  | 32K  |           | DMS R2V12 genned for the 1132, the 1442 and 32K core. Includes FORTRAN and the assembler. Use it with `Site:MasterDisk`. |
+
+Any library disk can also be mounted on drives 1-4 from the site's Disks tab (a private copy each time).

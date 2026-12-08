@@ -15,6 +15,7 @@ namespace S1130.SystemObjects.Devices;
  *                 When the character has been printed the printer requests a level-4 interrupt
  *                 (DSW bit 0, printer response).
  *  Control (100)  selects the keyboard (KB SELECT light); a key can then be entered.
+ *                 Any previously latched key is forgotten.
  *  Read    (010)  stores the latched keyboard character at the addressed word and removes the
  *                 keyboard from select status. If the keyboard is not selected nothing is stored.
  *  Sense   (111)  DSW -> ACC; modifier bit 15 resets all keyboard/printer responses.
@@ -30,6 +31,12 @@ namespace S1130.SystemObjects.Devices;
  *
  * Keyboard characters arrive in IBM card code (same image as a 1442 column, e.g. 'A' = /9000).
  * The EOF, backspace and ERASE FIELD keys deliver words with only bit 12, 13 or 14 set.
+ * The space bar delivers /0001 (as the C simulator does) so it differs from "no key".
+ * See ConsoleKeyboardCodes for the ASCII mapping used by hosts.
+ *
+ * Timing: a printed character completes PrintInterval instructions after the Write (at once
+ * while the CPU waits). The real 1053 prints up to 15.5 characters per second.
+ * Ribbon shift controls (/05 black, /09 red) set RibbonIsRed and mark TakeOutput().
  * ******************************************************************************************/
 public class DeviceConsoleKeyboard : DeviceBase
 {
@@ -60,6 +67,8 @@ public class DeviceConsoleKeyboard : DeviceBase
 	public ConcurrentQueue<ushort> PrinterBuffer = new ConcurrentQueue<ushort>();
 
 	private readonly StringBuilder _printedText = new StringBuilder();
+	private readonly StringBuilder _output = new StringBuilder();
+	private readonly ConcurrentQueue<ushort> _typeAhead = new ConcurrentQueue<ushort>();
 
 	/// <summary>Everything printed so far, decoded from the printer's tilt/rotate codes.</summary>
 	public string PrintedText
@@ -72,6 +81,33 @@ public class DeviceConsoleKeyboard : DeviceBase
 		lock (_printedText) { _printedText.Clear(); }
 	}
 
+	/// <summary>
+	/// Returns what was printed since the last call and forgets it. Ribbon shifts appear as
+	/// <see cref="ConsolePrinterCodes.RedRibbon"/> / <see cref="ConsolePrinterCodes.BlackRibbon"/> markers.
+	/// </summary>
+	public string TakeOutput()
+	{
+		lock (_printedText)
+		{
+			var text = _output.ToString();
+			_output.Clear();
+			return text;
+		}
+	}
+
+	/// <summary>True while the ribbon is shifted to red.</summary>
+	public bool RibbonIsRed { get; private set; }
+
+	/// <summary>Instructions the CPU runs before a printed character completes (at once while the CPU waits).</summary>
+	public int PrintInterval { get; set; } = 100;
+
+	/// <summary>
+	/// Instructions the CPU runs after selecting the keyboard before a typed-ahead key is pressed (at once while
+	/// the CPU waits). Like an operator's reaction time, it keeps a key from arriving between the select and the
+	/// echo of the previous key, which no typist could manage and which TYPE0 reports as printer not ready.
+	/// </summary>
+	public int KeyInterval { get; set; } = 100;
+
 	/// <summary>Position of the two-position CONSOLE/KEYBOARD switch (true = CONSOLE).</summary>
 	public bool ConsoleSwitchInConsolePosition { get; set; }
 
@@ -80,11 +116,14 @@ public class DeviceConsoleKeyboard : DeviceBase
 
 	private volatile bool _printerBusy;
 	private ushort _printing;
-	private bool _printerResponse;
-	private bool _keyboardSelected;
-	private bool _keyboardResponse;
-	private bool _interruptRequest;
+	private ulong _printStarted;
+	private ulong _keyboardSelectedAt;
+	private volatile bool _printerResponse;
+	private volatile bool _keyboardSelected;
+	private volatile bool _keyboardResponse;
+	private volatile bool _interruptRequest;
 	private ushort _keyboardCharacter;
+	private readonly object _lock = new object();
 
 	public DeviceConsoleKeyboard(ICpu cpu)
 	{
@@ -94,22 +133,30 @@ public class DeviceConsoleKeyboard : DeviceBase
 	public bool KeyboardSelected => _keyboardSelected;
 	public bool IsPrinterBusy => _printerBusy;
 
+	/// <summary>Key codes typed ahead and not yet taken by the program.</summary>
+	public int TypeAheadCount => _typeAhead.Count;
+
 	public override void ExecuteIocc()
 	{
-		switch (CpuInstance.IoccFunction)
+		lock (_lock)
 		{
-			case DevFunction.SenseDevice:
-				SenseDevice();
-				break;
-			case DevFunction.Read:
-				ReadKeyboard();
-				break;
-			case DevFunction.Write:
-				WritePrinter();
-				break;
-			case DevFunction.Control:
-				_keyboardSelected = true;                     // KB SELECT light on
-				break;
+			switch (CpuInstance.IoccFunction)
+			{
+				case DevFunction.SenseDevice:
+					SenseDevice();
+					break;
+				case DevFunction.Read:
+					ReadKeyboard();
+					break;
+				case DevFunction.Write:
+					WritePrinter();
+					break;
+				case DevFunction.Control:
+					_keyboardSelected = true;                 // KB SELECT light on
+					_keyboardSelectedAt = CpuInstance.InstructionCount;
+					_keyboardCharacter = 0;                   // no key character yet
+					break;
+			}
 		}
 	}
 
@@ -139,6 +186,7 @@ public class DeviceConsoleKeyboard : DeviceBase
 			return;                                           // ignored, no indication to the program
 		}
 		_printing = (ushort)(CpuInstance[CpuInstance.IoccAddress] & 0xFF00);
+		_printStarted = CpuInstance.InstructionCount;
 		_printerBusy = true;
 	}
 
@@ -153,19 +201,43 @@ public class DeviceConsoleKeyboard : DeviceBase
 		_keyboardSelected = false;
 	}
 
-	/// <summary>Completes any character in progress at the printer and raises the printer response.</summary>
+	/// <summary>
+	/// Completes a character at the printer once it is due (raising the printer response), and
+	/// presses the next typed-ahead key once the program has selected the keyboard.
+	/// </summary>
 	public override void Run()
 	{
-		if (_printerBusy)
+		lock (_lock)
 		{
-			PrinterBuffer.Enqueue(_printing);
-			lock (_printedText) { _printedText.Append(ConsolePrinterCodes.Decode(_printing)); }
-			_printerBusy = false;
-			_printerResponse = true;
-			ActivateInterrupt(CpuInstance, InterruptLevel, Ilsw);
+			if (_printerBusy && PrintIsDue())
+			{
+				PrinterBuffer.Enqueue(_printing);
+				var shift = ConsolePrinterCodes.RibbonShift(_printing);
+				if (shift.HasValue) RibbonIsRed = shift.Value;
+				lock (_printedText)
+				{
+					_printedText.Append(ConsolePrinterCodes.Decode(_printing));
+					_output.Append(ConsolePrinterCodes.DecodeWithRibbon(_printing));
+				}
+				_printerBusy = false;
+				_printerResponse = true;
+				ActivateInterrupt(CpuInstance, InterruptLevel, Ilsw);
+			}
+			if (_keyboardSelected && _keyboardCharacter == 0 && !_printerBusy && !_printerResponse && !_keyboardResponse
+				&& IsDue(_keyboardSelectedAt, KeyInterval) && _typeAhead.TryDequeue(out var key))
+			{
+				PressKeyNow(key);                             // like an operator who waits for the echo of the last key
+			}
 		}
 		base.Run();
 	}
+
+	private bool PrintIsDue() => IsDue(_printStarted, PrintInterval);
+
+	private bool IsDue(ulong since, int interval) =>
+		CpuInstance.IgnoreInstructionCount
+		|| CpuInstance.Wait
+		|| CpuInstance.InstructionCount - since >= (ulong)interval;
 
 	/// <summary>
 	/// Operator presses a character or function key. Only honoured while the keyboard is selected;
@@ -173,22 +245,53 @@ public class DeviceConsoleKeyboard : DeviceBase
 	/// </summary>
 	public bool PressKey(ushort cardCode)
 	{
-		if (!_keyboardSelected)
+		lock (_lock)
 		{
-			return false;
+			if (!_keyboardSelected)
+			{
+				return false;
+			}
+			PressKeyNow(cardCode);
+			return true;
 		}
+	}
+
+	private void PressKeyNow(ushort cardCode)
+	{
 		_keyboardCharacter = cardCode;
 		_keyboardResponse = true;
 		ActivateInterrupt(CpuInstance, InterruptLevel, Ilsw);
-		return true;
+	}
+
+	/// <summary>
+	/// Queues keys for the program. A key is pressed (see <see cref="PressKey"/>) each time the program
+	/// selects the keyboard and has taken the previous key, so a web user can type ahead of the program.
+	/// </summary>
+	public void TypeAhead(params ushort[] keyCodes)
+	{
+		foreach (var code in keyCodes)
+		{
+			_typeAhead.Enqueue(code);
+		}
+	}
+
+	/// <summary>Forgets any typed-ahead keys.</summary>
+	public void ClearTypeAhead()
+	{
+		while (_typeAhead.TryDequeue(out _))
+		{
+		}
 	}
 
 	/// <summary>Operator presses INT REQ: restores the keyboard and requests a level-4 interrupt.</summary>
 	public void PressInterruptRequest()
 	{
-		_keyboardSelected = false;
-		_keyboardCharacter = 0;
-		_interruptRequest = true;
-		ActivateInterrupt(CpuInstance, InterruptLevel, Ilsw);
+		lock (_lock)
+		{
+			_keyboardSelected = false;
+			_keyboardCharacter = 0;
+			_interruptRequest = true;
+			ActivateInterrupt(CpuInstance, InterruptLevel, Ilsw);
+		}
 	}
 }

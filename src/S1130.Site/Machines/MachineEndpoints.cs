@@ -61,12 +61,99 @@ public static class MachineEndpoints
 			machines.Find(http.GetSessionId())?.ClearPrintout();
 			return Results.NoContent();
 		});
+
+		api.MapGet("/typewriter", (HttpContext http, MachineManager machines, long since = 0) =>
+			machines.Find(http.GetSessionId())?.ReadTypewriter(since) ?? new PrintoutChunk(0, "", 0));
+
+		api.MapDelete("/typewriter", (HttpContext http, MachineManager machines) =>
+		{
+			machines.Find(http.GetSessionId())?.ClearTypewriter();
+			return Results.NoContent();
+		});
+
+		api.MapPost("/keyboard", async (HttpContext http, MachineManager machines) =>
+		{
+			using var reader = new StreamReader(http.Request.Body);
+			var buffer = new char[MaxTypedChars + 1];
+			var length = await reader.ReadBlockAsync(buffer, 0, buffer.Length);
+			if (length > MaxTypedChars)
+				return Results.Problem($"Type at most {MaxTypedChars} characters at a time.", statusCode: 413);
+			var host = machines.Find(http.GetSessionId());
+			if (host == null) return NotPoweredOn();
+			return Results.Ok(new { accepted = host.Type(new string(buffer, 0, length)) });
+		});
+
+		api.MapPost("/keyboard/{key}", (HttpContext http, MachineManager machines, string key) =>
+		{
+			var host = machines.Find(http.GetSessionId());
+			if (host == null) return NotPoweredOn();
+			return host.PressConsoleKey(key)
+				? Results.Ok(host.Snapshot())
+				: Results.Problem($"There is no console key '{key}'.", statusCode: 404);
+		});
+
+		api.MapPost("/switches", (HttpContext http, MachineManager machines, SwitchesRequest request) =>
+			Key(http, machines, h => h.SetSwitches(request.Value, request.ConsolePosition)));
+
+		api.MapGet("/drives", (HttpContext http, MachineManager machines) => new
+		{
+			library = machines.LibraryDisks(),
+			drives = machines.Find(http.GetSessionId())?.Drives()
+				?? Enumerable.Range(MachineHost.FirstExtraDrive, MachineHost.LastExtraDrive)
+					.Select(d => new DriveStatus(d, false, false)).ToArray()
+		});
+
+		api.MapPost("/drives/{drive:int}", (HttpContext http, MachineManager machines, int drive, MountRequest request) =>
+		{
+			if (drive < MachineHost.FirstExtraDrive || drive > MachineHost.LastExtraDrive)
+				return Results.Problem("2310 drives are numbered 1-4.", statusCode: 404);
+			if (!Enum.TryParse<DriveSource>(request.Source, ignoreCase: true, out var source))
+				return Results.Problem("Source must be blank, library or saved.", statusCode: 400);
+			string? libraryDisk = null;
+			if (source == DriveSource.Library)
+			{
+				libraryDisk = request.Disk == null ? null : machines.FindLibraryDisk(request.Disk);
+				if (libraryDisk == null) return Results.Problem("That disk is not in the library.", statusCode: 404);
+			}
+			return WithMachine(http, machines, host =>
+			{
+				try
+				{
+					host.MountDrive(drive, source, libraryDisk);
+				}
+				catch (FileNotFoundException ex)
+				{
+					return Results.Problem(ex.Message, statusCode: 404);
+				}
+				return Results.Ok(host.Drives());
+			});
+		});
+
+		api.MapDelete("/drives/{drive:int}", (HttpContext http, MachineManager machines, int drive) =>
+		{
+			if (drive < MachineHost.FirstExtraDrive || drive > MachineHost.LastExtraDrive)
+				return Results.Problem("2310 drives are numbered 1-4.", statusCode: 404);
+			var host = machines.Find(http.GetSessionId());
+			host?.UnmountDrive(drive);
+			return Results.NoContent();
+		});
 	}
+
+	public const int MaxTypedChars = 4096;
+
+	/// <summary>Body of <c>POST /api/machine/switches</c>; a null position leaves the CONSOLE/KEYBOARD switch alone.</summary>
+	public sealed record SwitchesRequest(ushort Value, bool? ConsolePosition);
+
+	/// <summary>Body of <c>POST /api/machine/drives/{n}</c>: source blank, library (with disk) or saved.</summary>
+	public sealed record MountRequest(string Source, string? Disk);
+
+	private static IResult NotPoweredOn() =>
+		Results.Problem("The machine is not powered on. Boot it first.", statusCode: 409);
 
 	private static IResult Key(HttpContext http, MachineManager machines, Action<MachineHost> press)
 	{
 		var host = machines.Find(http.GetSessionId());
-		if (host == null) return Results.Problem("The machine is not powered on. Boot it first.", statusCode: 409);
+		if (host == null) return NotPoweredOn();
 		press(host);
 		return Results.Ok(host.Snapshot());
 	}

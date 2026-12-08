@@ -96,8 +96,92 @@ public class MachineEndpointTests : IClassFixture<MachineEndpointTests.SiteFacto
 		Assert.False(other!.PoweredOn);
 	}
 
+	[Fact]
+	public async Task Switches_SetAfterBoot_ShowInTheSnapshot()
+	{
+		if (TestFiles.FindMasterDisk() == null) return;
+		var client = _factory.CreateClient();
+		(await client.PostAsync("/api/machine/boot", null)).EnsureSuccessStatusCode();
+
+		var response = await client.PostAsJsonAsync("/api/machine/switches", new { value = 0x8001, consolePosition = true });
+
+		response.EnsureSuccessStatusCode();
+		var snapshot = await response.Content.ReadFromJsonAsync<MachineSnapshot>();
+		Assert.Equal(0x8001, snapshot!.ConsoleSwitches);
+		Assert.True(snapshot.ConsolePosition);
+	}
+
+	[Fact]
+	public async Task Keyboard_BeforeBoot_IsRejected()
+	{
+		var response = await _factory.CreateClient().PostAsync("/api/machine/keyboard", new StringContent("ABC"));
+		Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+	}
+
+	[Fact]
+	public async Task Keyboard_UnknownKey_IsNotFound()
+	{
+		if (TestFiles.FindMasterDisk() == null) return;
+		var client = _factory.CreateClient();
+		(await client.PostAsync("/api/machine/boot", null)).EnsureSuccessStatusCode();
+
+		var response = await client.PostAsync("/api/machine/keyboard/power", null);
+
+		Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+	}
+
+	[Fact]
+	public async Task Typewriter_BeforeBoot_IsEmpty()
+	{
+		var chunk = await _factory.CreateClient().GetFromJsonAsync<PrintoutChunk>("/api/machine/typewriter");
+		Assert.Equal("", chunk!.Text);
+	}
+
+	[Fact]
+	public async Task Drives_ListTheLibraryAndFourEmptyDrives()
+	{
+		var status = await _factory.CreateClient().GetFromJsonAsync<DrivesResult>("/api/machine/drives");
+
+		Assert.Equal([1, 2, 3, 4], status!.Drives.Select(d => d.Drive));
+		Assert.All(status.Drives, d => Assert.False(d.Mounted));
+		if (TestFiles.FindMasterDisk() != null) Assert.Contains(TestFiles.MasterDiskName, status.Library);
+	}
+
+	[Fact]
+	public async Task Drives_MountBlankThenUnmount()
+	{
+		var client = _factory.CreateClient();
+
+		var mount = await client.PostAsJsonAsync("/api/machine/drives/3", new { source = "blank" });
+		mount.EnsureSuccessStatusCode();
+		var snapshot = await client.GetFromJsonAsync<MachineSnapshot>("/api/machine");
+		Assert.True(snapshot!.DrivesMounted[3]);
+
+		(await client.DeleteAsync("/api/machine/drives/3")).EnsureSuccessStatusCode();
+		var status = await client.GetFromJsonAsync<DrivesResult>("/api/machine/drives");
+		Assert.Equal(new DriveStatus(3, false, true), status!.Drives[2]);
+	}
+
+	[Theory]
+	[InlineData("../secret.dsk")]
+	[InlineData("missing.dsk")]
+	public async Task Drives_MountLibraryDiskNotInTheLibrary_IsNotFound(string disk)
+	{
+		var response = await _factory.CreateClient().PostAsJsonAsync("/api/machine/drives/1", new { source = "library", disk });
+		Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+	}
+
+	[Fact]
+	public async Task Drives_BadDriveOrSource_IsRejected()
+	{
+		var client = _factory.CreateClient();
+		Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("/api/machine/drives/0", new { source = "blank" })).StatusCode);
+		Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/machine/drives/1", new { source = "tape" })).StatusCode);
+	}
+
 	private sealed record DeckResult(int Loaded, int Hopper);
 	private sealed record MachineConfig(string PrinterName);
+	private sealed record DrivesResult(string[] Library, DriveStatus[] Drives);
 
 	public sealed class SiteFactory : WebApplicationFactory<Program>
 	{

@@ -1,6 +1,6 @@
 # Current Status
 
-Keep this file up to date with every change. Last updated: 2026-10-20 (printer last-line fix, disk library).
+Keep this file up to date with every change. Last updated: 2026-10-21 (console typewriter and keyboard, drives 1-4, device tabs).
 
 See [ComputerRoom-Plan.md](./ComputerRoom-Plan.md) for the target design and milestones.
 A separate, simpler web site (boot DMS, submit a deck, get a printout, live lights, cabinet) is planned in [WebSite-Plan.md](./WebSite-Plan.md). How to start it: [WEB-FRONTEND-HOWTO.md](../WEB-FRONTEND-HOWTO.md).
@@ -17,10 +17,17 @@ A separate, simpler web site (boot DMS, submit a deck, get a printout, live ligh
   - A `// ASM` + `// XEQ` program that calls `PRNT3` prints `HELLORLD.` on the 1403. The job takes 0.2 s from boot. The 1403 chain has no `!` character.
   - A `// FOR` + `// XEQ` program with `*IOCS(1403 PRINTER)` prints its `WRITE` output, including page skips (`1` carriage control).
 - 15 tests in `tests/UnitTests.S1130.Site`.
-- **Disk library:** `src/S1130.Site/Disks` holds the genned system disks, committed with the site and copied to its output. Names say how each disk was genned (`<system>-<release>-<printer>-<card device>-<core>.dsk`), and its [README](../src/S1130.Site/Disks/README.md) lists them. The master disk is `Site:DiskLibrary` + `Site:MasterDisk`, by default `dms-r2v12-1403-1442-32k.dsk` (the former `ForReferenceOnly/1130SW/dms.dsk`). A DMS disk for the 1132 is still to be made.
+- **Disk library:** `src/S1130.Site/Disks` holds the genned system disks, committed with the site and copied to its output. Names say how each disk was genned (`<system>-<release>-<printer>-<card device>-<core>.dsk`), and its [README](../src/S1130.Site/Disks/README.md) lists them. The master disk is `Site:DiskLibrary` + `Site:MasterDisk`, by default `dms-r2v12-1403-1442-32k.dsk` (the former `ForReferenceOnly/1130SW/dms.dsk`). `dms-r2v12-1132-1442-32k.dsk` is the DMS disk for the 1132.
 - **Fixed (last printed line missing):** both printers held a printed line until the carriage next moved, so a final line printed after a page skip never showed up. The 1403 now writes a line out as soon as Print Complete happens. The 1132 does it when the program stops the printer, or when the print is cancelled by a print check or forms check. Space and skip just end the line, and overprints follow the line after CR. The 1403 now tracks whether the current page already has text, instead of looking at the end of its output (which the host may have taken), so page breaks are never lost.
 - **Fixed (1442 timing):** DMS used to stop after the first card. Its card routine issues Start Read and only then increments `$IOCT`. Our 1442 gave every column and the op-complete at once, so the completion decremented `$IOCT` before the increment. The `MDX` then hit zero and skipped into the middle of the next instruction (a WAIT at `/0396`). `Device1442` now delivers responses and operation complete from `Run()` after `EventInterval` instructions (default 100; at once while the CPU waits), like the printers. `EventInterval = 0` keeps the old during-the-XIO behaviour for unit tests.
 - **Fixed (speed):** jobs ran about 100x too slow. `DeviceRunner` sleeps between passes, and on Windows `Thread.Sleep(1)` lasts a ~15.6 ms timer tick. That cost each 1442 column (and each disk/printer step) one tick while DMS spun in its wait loop. `MachineHost` no longer uses a `DeviceRunner`: its run thread calls every device's `Run()` every 32 instructions, and at once when the CPU enters a wait. `Device2310.Run()` no longer blocks (it completes once `OperationDelay` = 10 instructions have run, or while the CPU waits), and `DeviceBase.Run()` no longer yields. A HELLORLD assemble-and-run job went from 32 s to 0.2 s. The emulator now runs faster than a real 1130; there is no real-speed throttle.
+- **Console, extra drives and device tabs:**
+  - Drives 1-4 (devices 0x11-0x14, ILSW 0x4000/0x2000/0x1000/0x0800) can each hold a blank cartridge, a copy of a library disk, or the session's saved cartridge (`{session}/disks/drive{n}.dsk`). They survive Reset.
+  - Endpoints: `GET/POST/DELETE /api/machine/drives[/{n}]`, `POST /switches`, `POST /keyboard` (text) and `/keyboard/{eof|backspace|erase|intreq}`, `GET/DELETE /typewriter`.
+  - The page has 16 entry switches with a CONSOLE/KEYBOARD toggle. Devices are on tabs: Console typewriter (type into the paper; Enter = EOF, Ctrl+U = Erase Field, Ctrl+Q = INT REQ), Printer (1132/1403) and Disks.
+  - `DeviceConsoleKeyboard` has type-ahead. A typed key is pressed only when the keyboard is selected, the printer is idle, no response is pending, and `KeyInterval` instructions (default 100, an operator's reaction time) have passed since the select. Without that delay, DMS's TYPE0 (which selects the keyboard before echoing) saw the printer busy and stopped at its `$PST4` not-ready trap.
+  - The console printer prints capitals for both codes of each letter, as in Appendix A (the C simulator prints lower case).
+  - Checked with DMS jobs: a FORTRAN `READ(6)`/`WRITE(1)` program, and assembler `LIBF TYPE0` with backspace (prints the slash). In FORTRAN (TYPEZ) backspace restarts the field, as on DMS.
 - Note: a DMS boot prints two job pages. The first (`// JOB    000B`) is DMS's own cold-start job, which reads no card. The second is the deck's real `// JOB` card.
 - The old `S1130.WebApi` still uses `DeviceRunner`, so its device timing still waits for the timer tick.
 
@@ -41,7 +48,7 @@ A separate, simpler web site (boot DMS, submit a deck, get a printout, live ligh
 - `DeviceRunner`: background thread that calls `Run()` on every device so started operations complete while programs run; a failing device is recorded in `LastError` and does not stop the others. `EmulatorService` starts one per CPU (and replaces it on Reset). Device state flags touched by both threads are `volatile`.
 - The `Cpu` registers the built-in 2310 as device 4 (`Cpu.BuiltInDisk`). Tested with a real `DiskImageCartridge`: seek, read, write, and save on unmount (`BuiltInDiskTests`).
 - 2310 now follows the reference for status and errors: next-sector count, busy/empty/hard-error read as not ready, carriage home hidden when busy, data-error bit (bad word count > 321, cleared by sense reset), write to a read-only cartridge is a permanent hard error (no interrupt, cleared by remount), zero word count locks the controller, short counts transfer only that many words, 8-bit seek step, and a `SectorAddressMismatch` flag. `ICartridge` gained `ReadOnly`.
-- Console keyboard and printer (`DeviceConsoleKeyboard`, device 1): registered in `BuildDefaultDevices`; printed characters decode to text (`ConsolePrinterCodes`, `PrintedText`). Timing (15.5 chars/s) is not modelled.
+- Console keyboard and printer (`DeviceConsoleKeyboard`, device 1): registered in `BuildDefaultDevices`; printed characters decode to text (`ConsolePrinterCodes`, `PrintedText`). Each printed character takes `PrintInterval` instructions (not the real 15.5 chars/s); type-ahead keys wait `KeyInterval` instructions after the keyboard is selected.
 - `ProgramLoad` (IPL): expands a card's 80 columns into core words 0-79 (same conversion as the C simulator) and starts at 0 (`FromCard`, `FromReader` for the 1442 then 2501 hopper); `ColdStart` loads the built-in DMS/APL cold-start card and sets the console entry switches to the boot drive. `Cpu.Step()` runs one instruction, or in a wait state only checks for an interrupt; taking an interrupt now ends the wait. A test boots the real `dms.dsk` cold start through the resident monitor load.
 - DMS disk findings (`ForReferenceOnly\1130SW\dms.dsk`): built with 1442 reader + 1132 printer (1134 requested), core size 16K baked into the resident monitor (`$CORE` at core word /0E); it must be rebuilt (`loaddms` run on a 32K machine) for DMS to use 32K. The disk boots fine on our 32K CPU.
 
@@ -79,7 +86,7 @@ Other open items:
 
 ## Next steps
 
-1. Add the user's DMS disk for the 1132 to the disk library (`dms-r2v12-1132-1442-32k.dsk`), then run a FORTRAN deck on it to check the 1132 last-line fix end to end. The site will probably need a way to choose the disk and printer per machine.
+1. Restore Chuck Moore's 1130 Forth (from the scanned listings) in its own project, add the word `SHOW`, and document the changes. It reads its source from drive 1 and uses the console keyboard and typewriter.
 2. Web site W2: SignalR live lights and printout streaming (see [WebSite-Plan.md](./WebSite-Plan.md)).
 3. Try more real jobs on the site: larger FORTRAN and assembler programs, `// DUP` store/delete. (FORTRAN compile-and-run with 1403 output works.)
 4. Optional: a "real speed" throttle so the site can run at roughly the original instruction rate.

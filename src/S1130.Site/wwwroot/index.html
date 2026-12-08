@@ -26,6 +26,16 @@
 				<button id="stop" class="key stop">Stop</button>
 				<button id="reset" class="key">Reset</button>
 			</div>
+			<div class="switches-row" aria-label="Console entry switches">
+				<span class="name">SW</span>
+				<span id="switches" class="lamps switches"></span>
+				<span id="switches-hex" class="hex">0000</span>
+			</div>
+			<div class="keys">
+				<button id="console-mode" class="key toggle" aria-pressed="false"
+					title="CONSOLE/KEYBOARD switch: at CONSOLE, programs read the entry switches instead of the keyboard">Keyboard</button>
+				<button id="switches-clear" class="key">Clear switches</button>
+			</div>
 			<p class="count">Instructions: <span id="count">0</span></p>
 			<p id="error" class="error" hidden></p>
 		</section>
@@ -41,13 +51,43 @@
 			</div>
 		</section>
 
-		<section class="panel printer" aria-label="Line printer">
-			<h2 id="printer-title">Line Printer</h2>
-			<div class="keys">
-				<button id="tearoff" class="key">Tear off</button>
-				<button id="download" class="key">Download</button>
+		<section class="panel devices" aria-label="Output devices">
+			<div class="tabs" role="tablist">
+				<button id="tab-typewriter" class="tab" role="tab" aria-selected="true" aria-controls="pane-typewriter">
+					Console Printer <span id="kb-select" class="lamp small" title="KB SELECT"></span>
+				</button>
+				<button id="tab-printer" class="tab" role="tab" aria-selected="false" aria-controls="pane-printer"><span id="printer-title">Line Printer</span></button>
+				<button id="tab-disks" class="tab" role="tab" aria-selected="false" aria-controls="pane-disks">Disks</button>
 			</div>
-			<pre id="paper" class="paper" tabindex="0"></pre>
+
+			<div id="pane-typewriter" class="pane" role="tabpanel" aria-labelledby="tab-typewriter">
+				<div class="keys">
+					<button id="kb-eof" class="key" title="End of field (Enter)">EOF</button>
+					<button id="kb-backspace" class="key" title="Backspace (Backspace)">Backspace</button>
+					<button id="kb-erase" class="key" title="Erase field (Ctrl+U)">Erase Field</button>
+					<button id="kb-intreq" class="key stop" title="Interrupt request (Ctrl+Q)">INT REQ</button>
+					<button id="tw-tearoff" class="key">Tear off</button>
+					<span class="hint">Click the paper and type. KB SELECT lights when the program is waiting for a key. <span id="typeahead"></span></span>
+				</div>
+				<pre id="typewriter" class="paper typewriter" tabindex="0" aria-label="Console printer paper; type here for the console keyboard"></pre>
+			</div>
+
+			<div id="pane-printer" class="pane" role="tabpanel" aria-labelledby="tab-printer" hidden>
+				<div class="keys">
+					<button id="tearoff" class="key">Tear off</button>
+					<button id="download" class="key">Download</button>
+				</div>
+				<pre id="paper" class="paper" tabindex="0"></pre>
+			</div>
+
+			<div id="pane-disks" class="pane" role="tabpanel" aria-labelledby="tab-disks" hidden>
+				<p>Drive 0 is the 2310 built into the 1131, holding this session's DMS disk. Drives 1-4 are in up to two
+					additional 2310 disk storage units, one or two drives each. A cartridge is saved for this session when it is unmounted.</p>
+				<table class="drives">
+					<thead><tr><th>Drive</th><th>Ready</th><th>Cartridge</th><th></th></tr></thead>
+					<tbody id="drives"></tbody>
+				</table>
+			</div>
 		</section>
 	</main>
 

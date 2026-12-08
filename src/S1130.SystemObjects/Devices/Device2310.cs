@@ -73,8 +73,24 @@ namespace S1130.SystemObjects.Devices
 			// Drive 0 is the CPU single disk (00100); 2310 drives 1-4 are 10001-10100
 			_deviceCode = new byte[] {0x04, 0x11, 0x12, 0x13, 0x14}[driveNumber];
 			_ilsw >>= driveNumber;												// ... set up ilsw (shift bit on device number)
+			DriveNumber = driveNumber;											// ... remember which drive we are
 			CpuInstance = cpu;													// ... and save the cpu
 		}
+
+		/// <summary>Number of drives an 1130 can address: the built-in drive (0) plus 2310 drives 1-4.</summary>
+		public const int DriveCount = 5;
+
+		/// <summary>Drive number: 0 is the 1131's built-in drive, 1-4 are 2310 drives.</summary>
+		public int DriveNumber { get; }
+
+		/// <summary>True while a cartridge is mounted.</summary>
+		public bool IsMounted => _cartMounted;
+
+		/// <summary>The cartridge mounted in the drive, or null.</summary>
+		public ICartridge Cartridge => _cartridge;
+
+		/// <summary>The ILSW bit this drive raises on interrupt level 2.</summary>
+		public ushort Ilsw => _ilsw;
 
 		public override byte DeviceCode										// Get the device code
 		{
@@ -343,6 +359,8 @@ namespace S1130.SystemObjects.Devices
 		/// </summary>
 		public void UnMount()
 		{
+			if (_cartridge == null)												// q. nothing mounted?
+				return;															// a. yes .. nothing to do
 			_cartridge.Flush();													// let it finalize any writes.
 			_cartridge.UnMount();												// .. then unmount from drive
 			_cartridge = null;													// .. let the drive know too\

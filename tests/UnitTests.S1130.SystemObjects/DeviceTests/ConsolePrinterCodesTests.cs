@@ -11,9 +11,9 @@ namespace UnitTests.S1130.SystemObjects.DeviceTests
 		private static ushort Word(byte code) => (ushort)(code << 8);
 
 		[Theory]
-		[InlineData(0x3C, "a")]
+		[InlineData(0x3C, "A")]
 		[InlineData(0x3E, "A")]
-		[InlineData(0x7C, "j")]
+		[InlineData(0x7C, "J")]
 		[InlineData(0xCE, "J")]
 		[InlineData(0xA2, "Z")]
 		[InlineData(0xC4, "0")]
@@ -22,9 +22,12 @@ namespace UnitTests.S1130.SystemObjects.DeviceTests
 		[InlineData(0xBC, "/")]
 		[InlineData(0x21, " ")]
 		[InlineData(0x81, "\n")]
-		[InlineData(0x05, "\r")]
+		[InlineData(0x03, "\n")]
+		[InlineData(0x05, "")]
+		[InlineData(0x09, "")]
 		[InlineData(0x41, "\t")]
 		[InlineData(0x11, "\b")]
+		[InlineData(0x85, "\n")]
 		public void Decode_KnownCodes(int code, string expected)
 		{
 			Assert.Equal(expected, ConsolePrinterCodes.Decode(Word((byte)code)));
@@ -33,18 +36,49 @@ namespace UnitTests.S1130.SystemObjects.DeviceTests
 		[Fact]
 		public void Decode_UnassignedCode_PrintsNothing()
 		{
-			Assert.Equal(string.Empty, ConsolePrinterCodes.Decode(Word(0x09)));
+			Assert.Equal(string.Empty, ConsolePrinterCodes.Decode(Word(0x08)));
+		}
+
+		[Theory]
+		[InlineData(0x05, false)]
+		[InlineData(0x09, true)]
+		[InlineData(0x85, false)]
+		[InlineData(0x89, true)]
+		public void RibbonShift_ControlCodesSelectRedOrBlack(int code, bool red)
+		{
+			Assert.Equal(red, ConsolePrinterCodes.RibbonShift(Word((byte)code)));
+		}
+
+		[Theory]
+		[InlineData(0x81)]
+		[InlineData(0x3C)]
+		[InlineData(0x04)]
+		public void RibbonShift_OtherCodesDoNotShift(int code)
+		{
+			Assert.Null(ConsolePrinterCodes.RibbonShift(Word((byte)code)));
 		}
 
 		[Fact]
-		public void Decode_EveryLetterAndDigitIsDistinct()
+		public void DecodeWithRibbon_MarksTheShift()
 		{
-			var all = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+			Assert.Equal(ConsolePrinterCodes.RedRibbon.ToString(), ConsolePrinterCodes.DecodeWithRibbon(Word(0x09)));
+			Assert.Equal(ConsolePrinterCodes.BlackRibbon + "\n", ConsolePrinterCodes.DecodeWithRibbon(Word(0x85)));
+			Assert.Equal("A", ConsolePrinterCodes.DecodeWithRibbon(Word(0x3C)));
+		}
+
+		[Fact]
+		public void Decode_EveryLetterHasTwoCodesAndEveryDigitOne()
+		{
 			var decoded = Enumerable.Range(0, 256).Select(c => ConsolePrinterCodes.Decode(Word((byte)c))).ToList();
-			foreach (var ch in all)
+			foreach (var ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+			{
+				Assert.Equal(2, decoded.Count(d => d == ch.ToString()));
+			}
+			foreach (var ch in "0123456789")
 			{
 				Assert.Single(decoded, ch.ToString());
 			}
+			Assert.DoesNotContain(decoded, d => d.Length == 1 && char.IsLower(d[0]));
 		}
 
 		[Fact]
@@ -62,7 +96,7 @@ namespace UnitTests.S1130.SystemObjects.DeviceTests
 				console.ExecuteIocc();
 				console.Run();
 			}
-			Assert.Equal("hello", console.PrintedText);
+			Assert.Equal("HELLO", console.PrintedText);
 		}
 	}
 }

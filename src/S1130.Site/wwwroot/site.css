@@ -35,7 +35,7 @@ h2 { font-size: 1rem; margin: 0 0 0.5rem; }
 main {
 	display: grid;
 	grid-template-columns: minmax(22rem, 30rem) 1fr;
-	grid-template-areas: "console printer" "reader printer";
+	grid-template-areas: "console devices" "reader devices";
 	gap: 1rem;
 	padding: 1rem;
 }
@@ -43,7 +43,7 @@ main {
 .panel { border-radius: 6px; padding: 0.75rem 1rem; }
 .console { grid-area: console; background: var(--panel); color: var(--ink); }
 .reader { grid-area: reader; background: #e9e5dc; }
-.printer { grid-area: printer; background: #e9e5dc; display: flex; flex-direction: column; min-height: 80vh; }
+.devices { grid-area: devices; background: #e9e5dc; display: flex; flex-direction: column; min-height: 80vh; min-width: 0; }
 
 .registers { display: grid; gap: 0.3rem; }
 .register { display: grid; grid-template-columns: 3rem 1fr 3.5rem; align-items: center; gap: 0.5rem; }
@@ -108,5 +108,41 @@ textarea {
 .paper .page { display: block; border-top: 2px dashed #9a9585; margin: 0.75em 0; }
 
 @media (max-width: 900px) {
-	main { grid-template-columns: 1fr; grid-template-areas: "console" "reader" "printer"; }
+	main { grid-template-columns: 1fr; grid-template-areas: "console" "reader" "devices"; }
 }
+
+.switches-row { display: grid; grid-template-columns: 3rem 1fr 3.5rem; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.switches-row .name, .switches-row .hex { font-family: ui-monospace, monospace; font-size: 0.85rem; }
+.lamp.switch { border: none; padding: 0; cursor: pointer; border-radius: 2px; height: 1.1rem; background: #7d7768; }
+.lamp.switch.on { background: #f4efe2; box-shadow: 0 0 3px #fff; }
+.lamp.switch:disabled { cursor: default; opacity: 0.6; }
+.key.toggle[aria-pressed="true"] { background: #f0d98a; }
+
+.tabs { display: flex; gap: 0.25rem; border-bottom: 2px solid #b8b3a4; margin-bottom: 0.5rem; }
+.tab {
+	font: inherit;
+	font-size: 0.9rem;
+	font-weight: 600;
+	padding: 0.35rem 0.9rem;
+	border: 1px solid #b8b3a4;
+	border-bottom: none;
+	border-radius: 4px 4px 0 0;
+	background: #d6d1c4;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+}
+.tab[aria-selected="true"] { background: var(--paper); }
+.pane { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.pane[hidden] { display: none; }
+.lamp.small { width: 0.6rem; height: 0.6rem; }
+.hint { font-size: 0.8rem; color: #555; align-self: center; }
+
+.paper.typewriter { background: var(--paper); font-size: 0.9rem; }
+.paper.typewriter:focus { outline: 2px solid #7a9cc6; }
+.paper .red { color: #c0201a; }
+
+.drives { border-collapse: collapse; font-size: 0.9rem; }
+.drives th, .drives td { padding: 0.3rem 0.75rem; text-align: left; border-bottom: 1px solid #cfc9ba; }
+.drives select { font: inherit; max-width: 22rem; }

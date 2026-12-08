@@ -35,6 +35,18 @@ public sealed class MachineManager : IDisposable
 	/// <summary>Printer model configured on the master DMS disk.</summary>
 	public string PrinterName { get; }
 
+	/// <summary>File names of the disks in the library, for mounting on drives 1-4.</summary>
+	public string[] LibraryDisks() =>
+		Directory.Exists(DiskLibraryPath)
+			? Directory.GetFiles(DiskLibraryPath, "*.dsk").Select(f => Path.GetFileName(f)!).Order().ToArray()
+			: [];
+
+	/// <summary>Full path of library disk <paramref name="name"/>, or null if there is no such disk.</summary>
+	public string? FindLibraryDisk(string name) =>
+		LibraryDisks().FirstOrDefault(d => string.Equals(d, name, StringComparison.OrdinalIgnoreCase)) is { } disk
+			? Path.Combine(DiskLibraryPath, disk)
+			: null;
+
 	public int Count => _machines.Count;
 
 	public MachineHost? Find(string sessionId)

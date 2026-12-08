@@ -86,7 +86,7 @@ namespace UnitTests.S1130.SystemObjects.InstructionTests
 			BeforeEachTest();
 			InstructionBuilder.BuildShortAtIar(OpCodes.ExecuteInputOutput, 0, 0x11, InsCpu);
 			InsCpu[0x112] = 0x500;
-			InsCpu[0x113] = (ushort)((0x11 << 11) | ((int)DevFunction.SenseDevice << 8));	// device 0x11 is not installed
+			InsCpu[0x113] = (ushort)((0x18 << 11) | ((int)DevFunction.SenseDevice << 8));	// device 0x18 is not installed
 			InsCpu.Acc = 0xdead;
 			InsCpu.ExecuteInstruction();
 			Assert.Equal(0, InsCpu.Acc);										// DMS probes for drives and expects a zero DSW

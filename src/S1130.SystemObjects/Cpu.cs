@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using S1130.SystemObjects.Devices;
@@ -587,16 +588,32 @@ namespace S1130.SystemObjects
 		/// </summary>
 		public Device2310 BuiltInDisk { get; private set; }
 
+		/// <summary>
+		/// Every disk drive the CPU can address, by drive number: 0 is <see cref="BuiltInDisk"/> (device 4),
+		/// 1-4 are 2310 drives (devices 0x11-0x14, ILSW bits 1-4 on level 2). Drives without a cartridge read not ready.
+		/// </summary>
+		public IReadOnlyList<Device2310> DiskDrives { get; private set; }
+
+		/// <summary>The console keyboard and printer (device 1).</summary>
+		public DeviceConsoleKeyboard ConsoleKeyboard { get; private set; }
+
 		private void BuildDefaultDevices()                                  // add default devices to system
 		{
 			Devices = new IDevice[32];                                          // init the device array
 			AddDevice(new ConsoleEntrySwitches(this));                          // .. add console entry switches
-			AddDevice(new DeviceConsoleKeyboard(this));                         // .. add console printer and keyboard
+			ConsoleKeyboard = new DeviceConsoleKeyboard(this);                  // .. add console printer and keyboard
+			AddDevice(ConsoleKeyboard);
 			AddDevice(new Device1132(this));                                    // .. add the 1132 printer (device 6)
 			AddDevice(new Device1403(this));                                    // .. add the 1403 printer (device 0x15)
 			AddDevice(new Device1442(this));                                    // .. add the 1442 card read punch (device 2)
-			BuiltInDisk = new Device2310(this);                                 // .. build the 1131's built-in disk drive
-			AddDevice(BuiltInDisk);                                             // .. and add it (device 4)
+			var drives = new Device2310[Device2310.DriveCount];                 // .. build the disk drives
+			for (var drive = 0; drive < drives.Length; drive++)                 // .. drive 0 is the 1131's built-in drive
+			{                                                                   // .. 1-4 are 2310 drives (two per cabinet)
+				drives[drive] = new Device2310(this, drive);
+				AddDevice(drives[drive]);                                       // .. devices 4, 0x11-0x14
+			}
+			BuiltInDisk = drives[0];
+			DiskDrives = drives;
 		}
 
 		public void SetDebug(int location, IDebugSetting debugSetting)      // set a particulare memory location to debug mode
