@@ -1,4 +1,4 @@
-﻿# Changes to the original 1130 Forth
+# Changes to the original 1130 Forth
 
 This folder holds the restored Forth source. `FO.FO.txt` here is the transcription in
 [`../Original/FO.FO.txt`](../Original/FO.FO.txt) with one addition, the word `SHOW`.
@@ -50,22 +50,22 @@ Only words of the original are used, in the way the original uses them:
 
 | Words | Assembles | As in the original |
 |-------|-----------|--------------------|
-| `4 START` â€¦ `STOP` | a loop run four times | `OPERATION FILL  28 START  â€¦  STOP` (line 173) |
+| `4 START` … `STOP` | a loop run four times | `OPERATION FILL  28 START  …  STOP` (line 173) |
 | `0 M ST` | `LD 2 0`: the top of the stack | `0 M ST` in `SECTOR`, `BLANK`, `LIZ` |
 | `XCH` `ZLT` `4 TXM` | `RTE 16`, `SRA 16`, `SLT 4`: the top four bits into the accumulator | `.ZLT  ZERO,` (line 155), `3 TXM` in `FIXUP` |
 | `0 TS` | `STO 2 0`: keep the rest for the next digit | `0 TS` in `POSITION`, `SEARCH` |
-| `BASA  CSCP M AT  LOC TYP CALL` | the digit's console printer code from `CSCP`, then type it | `OPERATION TYPE` (lines 140â€“142) |
+| `BASA  CSCP M AT  LOC TYP CALL` | the digit's console printer code from `CSCP`, then type it | `OPERATION TYPE` (lines 140–142) |
 | `FF CS` | `MDX 2 -1`: drop the value | `FF CS` in `SECTOR`, `BLANK` |
-| `BLACK RIBBON` â€¦ `RED RIBBON` | black ribbon and new line before, red and new line after | `.MESSAGE  BLACK RIBBON  TYPE  RED RIBBON,` (line 143) |
+| `BLACK RIBBON` … `RED RIBBON` | black ribbon and new line before, red and new line after | `.MESSAGE  BLACK RIBBON  TYPE  RED RIBBON,` (line 143) |
 
-The source uses the short names defined on lines 157â€“159 (`M`, `TS`, `CS`, `ZLT`, `AT`),
+The source uses the short names defined on lines 157–159 (`M`, `TS`, `CS`, `ZLT`, `AT`),
 as the code after them does. A definition's text is interpreted with only the words
 older than itself visible, so `BASA`, `START` and `STOP`, written with the earlier `ST`,
 still assemble `STO` after line 157 makes `ST` mean "indexed by XR2". The value is kept
 on the stack between digits, because `TYP` waits for the printer (`ENQUEUE`) and other
 tasks may use the accumulator and extension meanwhile.
 
-Hexadecimal digits are Forth character codes /00â€“/0F, so a digit is its own index
+Hexadecimal digits are Forth character codes /00–/0F, so a digit is its own index
 into `CSCP`.
 
 ## Verification
@@ -83,7 +83,7 @@ into `CSCP`.
 These are changes to the emulator, not to Forth. They are listed here because the
 original needs them to run.
 
-- **2310 disk timing.** DUP's `*STORECI` copies a loader into core /20â€“/27, the 1132
+- **2310 disk timing.** DUP's `*STORECI` copies a loader into core /20–/27, the 1132
   print buffer, without waiting for the line being printed. On a real 1130 the disk work
   before that takes over a second. The emulated disk was instant, so the printer printed
   from the loader. Disk operations now take the IBM seek and rotation times.

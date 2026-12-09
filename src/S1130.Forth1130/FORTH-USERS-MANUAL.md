@@ -1,4 +1,4 @@
-﻿# IBM 1130 Forth â€” User's Manual
+# IBM 1130 Forth — User's Manual
 
 This manual describes Charles H. Moore's Forth for the IBM 1130 (about 1968), as
 restored in this project from the original listings. It covers the restored system:
@@ -11,7 +11,7 @@ there is no `IF` at the keyboard level, and so on). Read sections 2 and 3 before
 
 Notes on accuracy:
 
-- âœ“ marks behaviour checked on the emulator for this manual.
+- ✓ marks behaviour checked on the emulator for this manual.
 - Everything else is read from the source ([Original/FO.FO.txt](Original/FO.FO.txt)
   and the assembler listing [Original/forth-listing.txt](Original/forth-listing.txt)).
   Where the meaning of a word is uncertain, the entry says so.
@@ -49,7 +49,7 @@ in control.
 ### 2.1 Typing words
 
 Type words separated by spaces. **Each word is carried out as soon as you type the space
-after it.** There is no line buffer and no need to press Enter. âœ“
+after it.** There is no line buffer and no need to press Enter. ✓
 
 ```
 4 2 + SHOW
@@ -66,7 +66,7 @@ listening.
 
 There is no way to correct a typing mistake.
 
-- **Enter** (EOF) and **Backspace** echo `?` and are otherwise ignored. âœ“ Forth's keyboard
+- **Enter** (EOF) and **Backspace** echo `?` and are otherwise ignored. ✓ Forth's keyboard
   table (`CSKB`) has no entry for them.
 - Erase Field likewise echoes `?`.
 - If you mistype a word, type the correct word next. The wrong word has already run, or
@@ -85,17 +85,17 @@ Forth reads a word as follows:
 > **At the keyboard, always put a space before punctuation.** Forth looks one character
 > ahead to find the end of a word. Reading the disk it can back up; reading the keyboard
 > it cannot, so the punctuation key is lost. `CNT=` typed at the keyboard becomes `CNT`
-> and the `=` disappears; `.SQ DUP *,` never ends its definition. âœ“ Type `CNT =` and
+> and the `=` disappears; `.SQ DUP *,` never ends its definition. ✓ Type `CNT =` and
 > `.SQ DUP * ,` instead.
 
 ### 2.4 Numbers
 
 A word that is not in the dictionary is taken as a **hexadecimal** number and pushed.
-âœ“ There is no other number base and no error message for unknown words.
+✓ There is no other number base and no error message for unknown words.
 
-- `0A 6 + SHOW` types `0010`. âœ“
+- `0A 6 + SHOW` types `0010`. ✓
 - A number that is also a word **is** the word. `A`, `B`, `D`, `E`, `I`, `L` and `T`
-  are words, so write `0A`, `0B`, `0D`, `0E`. âœ“ (`A` pushes the address of the keyboard
+  are words, so write `0A`, `0B`, `0D`, `0E`. ✓ (`A` pushes the address of the keyboard
   vector; `T` types a line of a file.)
 - Negative numbers: `5 MINUS` is `FFFB`. A leading `-` is not understood.
 - Numbers are 16 bits. Only the last four digits of a longer number count.
@@ -112,22 +112,22 @@ This has consequences at the keyboard, where the newest definition always wins:
 
 | You type | You get | Because |
 |----------|---------|---------|
-| `INTEGER` | `INTERPRET` | crashes Forth âœ“ â€” use `VECTOR` (section 4.3) |
+| `INTEGER` | `INTERPRET` | crashes Forth ✓ — use `VECTOR` (section 4.3) |
 | `CONSTANT` | `CONSOLE` | use `VECTOR`, or a `.` definition holding a number |
-| `POSITIVE` | `POSITION` | reads the disk and crashes âœ“ â€” write the condition as `8` |
-| `CHARACTER`, `FILL`, `DEPOSIT` | the newest of several definitions | â€” |
+| `POSITIVE` | `POSITION` | reads the disk and crashes ✓ — write the condition as `8` |
+| `CHARACTER`, `FILL`, `DEPOSIT` | the newest of several definitions | — |
 
 Inside the source file this did not matter, because a word defined with `.` looks up
 its words only among the words older than itself (section 3.2).
 
 Choose names for your own words whose first four letters are new. Defining `STARS`
-hides `START` (`STAR`) and breaks every later loop. âœ“ Check the list in section 6.
+hides `START` (`STAR`) and breaks every later loop. ✓ Check the list in section 6.
 
 ### 2.6 Stack depth
 
 The data stack holds about 15 numbers. Pushing more overwrites the interpreter's
 return-stack pointer. Popping an empty stack returns junk (often `4040`, two blanks).
-âœ“ Keep the stack shallow and clean.
+✓ Keep the stack shallow and clean.
 
 ---
 
@@ -143,9 +143,9 @@ There are three kinds of definition.
 0019
 ```
 
-âœ“ `.` starts a definition, the next word is the name, and the definition ends at `,`.
+✓ `.` starts a definition, the next word is the name, and the definition ends at `,`.
 `: NAME text ;` does the same thing (`:` and `.` are the same word, and so are `;` and
-`,`). âœ“
+`,`). ✓
 
 ```
 : CUBE DUP SQ * ;
@@ -162,7 +162,7 @@ used**, as if you had typed it. This has some unusual effects:
   defined. A definition can use a word that is defined later in the file only if that
   word is older than the definition itself; see 3.2.
 - Redefining a word with the same name makes the new one current. Older definitions
-  that used the old word still use it. âœ“
+  that used the old word still use it. ✓
 
 ### 3.2 Scope inside definitions
 
@@ -189,7 +189,7 @@ uses this for data. The pattern is to define the word and use it once straight a
 ```
 
 Here `CNT` runs once and turns itself into a constant holding the address of a 1-word
-area. From then on `CNT` pushes that address. âœ“
+area. From then on `CNT` pushes that address. ✓
 
 ```
 7 CNT = CNT VALUE SHOW
@@ -198,17 +198,17 @@ CNT INC SHOW
 0008
 ```
 
-- `n VECTOR` reserves n words. âœ“ They are **not cleared**; store a value before using one.
-- `.TB 3 VECTOR , TB` defines a 3-word array. `TB 2 + VALUE` fetches the third word. âœ“
+- `n VECTOR` reserves n words. ✓ They are **not cleared**; store a value before using one.
+- `.TB 3 VECTOR , TB` defines a 3-word array. `TB 2 + VALUE` fetches the third word. ✓
 - In the source, `.NAME INTEGER,` (for example `.LINE INTEGER,`) defines a variable the
   same way. **Do not type `INTEGER` at the keyboard** (section 2.5).
-- `.NAME n DATA FILL v1 v2 â€¦ , NAME` builds a table of n hex values (`CSKB`, `CSCP`).
+- `.NAME n DATA FILL v1 v2 … , NAME` builds a table of n hex values (`CSKB`, `CSCP`).
 
-### 3.4 Machine-code definitions: `OPERATION NAME â€¦ RETURN`
+### 3.4 Machine-code definitions: `OPERATION NAME … RETURN`
 
 `OPERATION NAME` creates a word whose action is 1130 machine code, assembled by the
 words that follow, up to and including `RETURN`. This is how all the fast primitives
-(`DUP`, `+`, `SWAP` â€¦) are written. The assembler words are described in section 5.
+(`DUP`, `+`, `SWAP` …) are written. The assembler words are described in section 5.
 
 ```
 OPERATION DOUBLE 0 M ST 0 ADD ST 0 TS RETURN
@@ -216,12 +216,12 @@ OPERATION DOUBLE 0 M ST 0 ADD ST 0 TS RETURN
 0042
 ```
 
-âœ“ `Â¢` is a synonym for `OPERATION`.
+✓ `¢` is a synonym for `OPERATION`.
 
 ### 3.5 Forgetting: `REMEMBER NAME`
 
 `REMEMBER EMPTY` creates the word `EMPTY`. Using `EMPTY` later removes every word
-defined after it and frees their memory. âœ“
+defined after it and frees their memory. ✓
 
 ```
 REMEMBER EMPTY
@@ -231,11 +231,11 @@ EMPTY ONE
                     (ONE is no longer defined: it is now a number)
 ```
 
-### 3.6 Immediate code: `TRANSIENT â€¦ EXECUTE`
+### 3.6 Immediate code: `TRANSIENT … EXECUTE`
 
 `TRANSIENT` starts assembling code in free memory. `EXECUTE` ends it with a return, runs
 it once, and then frees the memory. This lets you use the loop and test words (which
-only exist as machine code) without defining a word. âœ“ `MOVE` in the source is written
+only exist as machine code) without defining a word. ✓ `MOVE` in the source is written
 this way.
 
 ```
@@ -245,9 +245,9 @@ TRANSIENT LD CSCP 2E + VALUE ACC LOC TYP CALL EXECUTE
 
 ### 3.7 Comments and strings
 
-- `( text )` is a comment: the text is read into the `ALPHA` buffer and ignored. âœ“
+- `( text )` is a comment: the text is read into the `ALPHA` buffer and ignored. ✓
 - `'text'` puts the text into `ALPHA`, at most 40 characters. `'HELLO WORLD' REPLY`
-  types `HELLO WORLD`. âœ“
+  types `HELLO WORLD`. ✓
 
 ---
 
@@ -257,28 +257,28 @@ TRANSIENT LD CSCP 2E + VALUE ACC LOC TYP CALL EXECUTE
 
 | Word | Stack | Description |
 |------|-------|-------------|
-| `DUP` | `( a -- a a )` | Copy the top. âœ“ |
-| `DROP` | `( a -- )` | Discard the top. âœ“ |
-| `SWAP` | `( a b -- b a )` | âœ“ |
+| `DUP` | `( a -- a a )` | Copy the top. ✓ |
+| `DROP` | `( a -- )` | Discard the top. ✓ |
+| `SWAP` | `( a b -- b a )` | ✓ |
 | `RAISE` | `( -- a )` | Un-drop: push back the value that was last dropped. |
-| `+` | `( a b -- a+b )` | âœ“ |
-| `-` | `( a b -- a-b )` | âœ“ |
-| `*` | `( a b -- a*b )` | Low 16 bits of the product. âœ“ |
-| `/` | `( a b -- quot rem )` | Signed divide. **Leaves both results**, the remainder on top: `11 4 /` gives `4 1`. âœ“ |
-| `MINUS` | `( a -- -a )` | âœ“ |
-| `AND` | `( a b -- a&b )` | âœ“ |
-| `OR` | `( a b -- a|b )` | âœ“ |
-| `SHOW` | `( a -- )` | Type `a` as four hex digits on a new line. **Added in the restoration.** âœ“ |
+| `+` | `( a b -- a+b )` | ✓ |
+| `-` | `( a b -- a-b )` | ✓ |
+| `*` | `( a b -- a*b )` | Low 16 bits of the product. ✓ |
+| `/` | `( a b -- quot rem )` | Signed divide. **Leaves both results**, the remainder on top: `11 4 /` gives `4 1`. ✓ |
+| `MINUS` | `( a -- -a )` | ✓ |
+| `AND` | `( a b -- a&b )` | ✓ |
+| `OR` | `( a b -- a|b )` | ✓ |
+| `SHOW` | `( a -- )` | Type `a` as four hex digits on a new line. **Added in the restoration.** ✓ |
 
 ### 4.2 Memory
 
 | Word | Stack | Description |
 |------|-------|-------------|
-| `VALUE` | `( addr -- x )` | Fetch the word at `addr`. âœ“ |
-| `=` | `( x addr -- )` | Store `x` at `addr`. âœ“ |
-| `INC` | `( addr -- x+1 )` | Add 1 to the word at `addr` and push the new value. âœ“ |
+| `VALUE` | `( addr -- x )` | Fetch the word at `addr`. ✓ |
+| `=` | `( x addr -- )` | Store `x` at `addr`. ✓ |
+| `INC` | `( addr -- x+1 )` | Add 1 to the word at `addr` and push the new value. ✓ |
 | `EXCHANGE` | `( addr -- )` | Swap the words at `addr` and `addr+1`. |
-| `MOVE` | `( to from n -- )` | Copy words `from+1 â€¦ from+n` to `to+1 â€¦ to+n`. |
+| `MOVE` | `( to from n -- )` | Copy words `from+1 … from+n` to `to+1 … to+n`. |
 | `PUSH` | `( x addr -- )` | Push `x` on the software stack whose pointer is at `addr`. |
 | `PULL` | `( addr -- x )` | Pop from such a stack. |
 | `IC` | `( -- addr )` | Address of the code pointer (the last word assembled). |
@@ -288,27 +288,27 @@ TRANSIENT LD CSCP 2E + VALUE ACC LOC TYP CALL EXECUTE
 
 | Word | Use | Description |
 |------|-----|-------------|
-| `.` or `:` | `.NAME text ,` | Text definition (3.1). âœ“ |
+| `.` or `:` | `.NAME text ,` | Text definition (3.1). ✓ |
 | `,` or `;` | | Ends a text definition. |
-| `OPERATION` or `Â¢` | `OPERATION NAME â€¦ RETURN` | Machine-code definition (3.4). âœ“ |
-| `VECTOR` | `.NAME n VECTOR , NAME` | n-word array; NAME pushes its address. âœ“ |
+| `OPERATION` or `¢` | `OPERATION NAME … RETURN` | Machine-code definition (3.4). ✓ |
+| `VECTOR` | `.NAME n VECTOR , NAME` | n-word array; NAME pushes its address. ✓ |
 | `INTEGER` | `.NAME INTEGER, NAME` | Variable; source file only (2.5). |
 | `CONSTANT` | `( x -- x )` | Make the newest word a constant `x`; source file only. |
-| `DATA` | `.NAME n DATA FILL vâ€¦ , NAME` | Table of n values. |
+| `DATA` | `.NAME n DATA FILL v… , NAME` | Table of n values. |
 | `ENTRY` | `ENTRY NAME` | Make a bare dictionary entry. |
-| `REMEMBER` | `REMEMBER NAME` | NAME forgets everything after it (3.5). âœ“ |
+| `REMEMBER` | `REMEMBER NAME` | NAME forgets everything after it (3.5). ✓ |
 | `FORGET` | | The action of a REMEMBER word. |
 | `LOC` | `LOC NAME` `( -- addr )` | Address of NAME's code. |
 
 ### 4.4 Conditionals at the keyboard
 
-There is no `IF â€¦ THEN` outside machine code. Instead, a test can skip the next word:
+There is no `IF … THEN` outside machine code. Instead, a test can skip the next word:
 
 | Word | Stack | Description |
 |------|-------|-------------|
-| `NONZERO` | `( x -- )` | Run the next word only if `x` is not 0; otherwise skip it. âœ“ |
-| `FALSE` | `( x -- )` | Run the next word only if `x` is 0. âœ“ |
-| `EVEN` | `( x -- )` | Run the next word only if `x` is even. âœ“ |
+| `NONZERO` | `( x -- )` | Run the next word only if `x` is not 0; otherwise skip it. ✓ |
+| `FALSE` | `( x -- )` | Run the next word only if `x` is 0. ✓ |
+| `EVEN` | `( x -- )` | Run the next word only if `x` is even. ✓ |
 
 ```
 0 NONZERO $        (nothing)
@@ -317,24 +317,24 @@ OK
 ```
 
 The next word may be a text definition, so one test can control any amount of work.
-For real `IF â€¦ ELSE â€¦ THEN` and loops, use `OPERATION` or `TRANSIENT â€¦ EXECUTE`
+For real `IF … ELSE … THEN` and loops, use `OPERATION` or `TRANSIENT … EXECUTE`
 (section 5).
 
 ### 4.5 Console typewriter
 
 | Word | Stack | Description |
 |------|-------|-------------|
-| `$` | | Type `OK`. âœ“ |
-| `SHOW` | `( x -- )` | Type `x` as four hex digits. âœ“ |
-| `'` | `'text'` | Put text in `ALPHA`. âœ“ |
-| `(` | `( text )` | Comment (text into `ALPHA`). âœ“ |
-| `REPLY` | | Type the text in `ALPHA` on a new line. âœ“ |
+| `$` | | Type `OK`. ✓ |
+| `SHOW` | `( x -- )` | Type `x` as four hex digits. ✓ |
+| `'` | `'text'` | Put text in `ALPHA`. ✓ |
+| `(` | `( text )` | Comment (text into `ALPHA`). ✓ |
+| `REPLY` | | Type the text in `ALPHA` on a new line. ✓ |
 | `MESSAGE` | `( caddr n -- )` | Black ribbon, new line, type n characters from character address `caddr`, red ribbon, new line. |
 | `TYPE` | `( caddr n -- )` | Type n characters (no ribbon or new line). |
 | `RIBBON` | `( code -- )` | Shift the ribbon (`RED` or `BLACK`) and start a new line. |
 | `RED`, `BLACK` | `( -- code )` | Ribbon shift codes `900` and `500`. |
-| `TYP` | | Code-level: type the console printer code in the accumulator. âœ“ |
-| `CSCP` | `( -- addr )` | Table: console printer code of each Forth character. âœ“ |
+| `TYP` | | Code-level: type the console printer code in the accumulator. ✓ |
+| `CSCP` | `( -- addr )` | Table: console printer code of each Forth character. ✓ |
 | `CSKB` | `( -- addr )` | Table: keyboard code of each Forth character. |
 | `ALPHA` | `( -- addr )` | 20-word buffer: word 0 is the length, then the characters. |
 | `WTC` | `( addr -- caddr )` | Word address to character address (`1+ 2*`). |
@@ -348,10 +348,10 @@ at `w WTC` and `w WTC 1+`.
 
 ```
 00-09  0123456789        0A-23  ABCDEFGHIJKLMNOPQRSTUVWXYZ
-24     space             25-3E  Â¢ # < ( + | & ! $ * ) ; Â¬ - / , % _ > ? : . @ ' = "
+24     space             25-3E  ¢ # < ( + | & ! $ * ) ; ¬ - / , % _ > ? : . @ ' = "
 ```
 
-So the code of `*` is `2E`, and `CSCP 2E + VALUE` is its console printer code (`D600`). âœ“
+So the code of `*` is `2E`, and `CSCP 2E + VALUE` is its console printer code (`D600`). ✓
 
 ### 4.6 Disk files
 
@@ -361,12 +361,12 @@ are relative to the start of the file.
 
 | Word | Stack | Description |
 |------|-------|-------------|
-| `CREATE` | `'NAME' CREATE` | Add a 16-line file NAME to the directory. âœ“ |
-| `ACTIVATE` | `'NAME' ACTIVATE` | Make NAME the current file, or type `NO SUCH FILE`. âœ“ |
+| `CREATE` | `'NAME' CREATE` | Add a 16-line file NAME to the directory. ✓ |
+| `ACTIVATE` | `'NAME' ACTIVATE` | Make NAME the current file, or type `NO SUCH FILE`. ✓ |
 | `DELETE` | | Mark the directory entry found by the last search as deleted. |
-| `T` | `( n -- )` | Type line n of the current file. âœ“ |
+| `T` | `( n -- )` | Type line n of the current file. ✓ |
 | `L` | `( -- n )` | The line last typed by `T`. |
-| `EXAMINE` | `( off n -- )` | Type n characters of the sector buffer, from character `off`. âœ“ |
+| `EXAMINE` | `( off n -- )` | Type n characters of the sector buffer, from character `off`. ✓ |
 | `EMPLACE` | | Meant to replace a line with typed text. **Does not work as transcribed;** see below. |
 | `RETRIEVE` | `'NAME' RETRIEVE` | Interpret file NAME as Forth input (load it). |
 | `INTERPRET` | | Interpret the current file. |
@@ -374,7 +374,7 @@ are relative to the start of the file.
 | `WRITE` | | Write `IN` back to the sector last read. |
 | `POSITION` | `( line -- addr )` | Read the sector holding an absolute line and return the line's word address. |
 | `RELATIVE` | `( n -- line )` | Add the current file's first line. |
-| `FILE` | `( -- addr )` | The current directory entry: words 1â€“4 the name, 5 the first line, 6 the current line, 7 the last line. |
+| `FILE` | `( -- addr )` | The current directory entry: words 1–4 the name, 5 the first line, 6 the current line, 7 the last line. |
 | `IN` | `( -- addr )` | The sector buffer (word 0 = `141`, the transfer count). |
 | `LINE` | `( -- addr )` | Variable: the line last typed. |
 | `HOME` | | Seek drive 1 to cylinder 0. |
@@ -382,10 +382,10 @@ are relative to the start of the file.
 > **The file words are best treated as historical.**
 > - `EMPLACE` should read a typed line into the sector buffer and write it back, but as
 >   transcribed it takes its delimiter and address from the wrong stack positions, and
->   stores the text into low core instead. âœ“ The listing has a hand-drawn circle in the
+>   stores the text into low core instead. ✓ The listing has a hand-drawn circle in the
 >   margin beside this line; Moore may have marked it himself.
 > - On the restored cartridge the directory starts empty, and the first `CREATE`
->   allocates lines 2â€“11, which is the cartridge's own sector 0. âœ“ Do not write to that
+>   allocates lines 2–11, which is the cartridge's own sector 0. ✓ Do not write to that
 >   file; the cartridge label would be overwritten.
 >
 > To keep definitions permanently, add them to the source file instead (section 7).
@@ -400,11 +400,11 @@ Inside `OPERATION`, instruction words push 1130 operation codes, and *finishing*
 combine them with operands and **deposit** them at `IC + 1`. The source defines two
 vocabularies:
 
-- the early long names (lines 9â€“38), such as `LD`, `ST`, `LS`, `SS` and `MS`;
-- short names (lines 155â€“157), used by the later source, such as `M`, `TS`, `TR`, `CS`
+- the early long names (lines 9–38), such as `LD`, `ST`, `LS`, `SS` and `MS`;
+- short names (lines 155–157), used by the later source, such as `M`, `TS`, `TR`, `CS`
   and `ST`.
 
-At the keyboard, **`ST` means "indexed by XR2"** (`FS`), not "store". âœ“ Use `TS` to store
+At the keyboard, **`ST` means "indexed by XR2"** (`FS`), not "store". ✓ Use `TS` to store
 on the stack and `TR` to store into the instruction stream.
 
 Registers:
@@ -480,8 +480,8 @@ Registers:
 
 ### 5.6 Tests: `IF ELSE THEN`
 
-`condition IF â€¦ THEN` runs the code between them only if the condition holds for ACC;
-`ELSE` adds an alternative. âœ“
+`condition IF … THEN` runs the code between them only if the condition holds for ACC;
+`ELSE` adds an alternative. ✓
 
 | Condition | Value | True when ACC is |
 |-----------|-------|------------------|
@@ -504,11 +504,11 @@ OPERATION ISNEG 0 M ST 10 IF LD 1 ACC ELSE ZLT THEN 0 TS RETURN
 0001
 ```
 
-All âœ“.
+All ✓.
 
 ### 5.7 Loops
 
-**Counted loop: `n START â€¦ STOP`.** This runs the body n times, with the count kept in
+**Counted loop: `n START … STOP`.** This runs the body n times, with the count kept in
 the code. For a count taken from the stack at run time, store it with `1 TR 0 START`.
 
 ```
@@ -518,10 +518,10 @@ OPERATION ASTER 0 M ST FF CS 1 TR 0 START
 *****
 ```
 
-âœ“ Note `CSCP 2E + VALUE`: ordinary Forth arithmetic runs while assembling, here to look
+✓ Note `CSCP 2E + VALUE`: ordinary Forth arithmetic runs while assembling, here to look
 up the printer code of `*`.
 
-**Indexed loop: `n MARK â€¦ LOOP`.** This runs the body with XR3 = n, nâˆ’1, â€¦ 1, so `AT`
+**Indexed loop: `n MARK … LOOP`.** This runs the body with XR3 = n, n−1, … 1, so `AT`
 and `TA` address `table+XR3`. Example: `MOVE`.
 
 **Branches:** `BACK` branches to an address on the compile stack. `BZ` and `BNZ` are
@@ -531,7 +531,7 @@ conditional branches.
 
 | Routine | Effect |
 |---------|--------|
-| `TYP` | Type the console printer code in ACC and wait. âœ“ |
+| `TYP` | Type the console printer code in ACC and wait. ✓ |
 | `FETCH` | ACC = character address; returns the character (also in `A`). |
 | `DEPOSIT` (`DEP`) | Store the character in `A` at the character address in ACC. |
 | `NEXT` | Read the next word of input into the word buffer. |
@@ -564,7 +564,7 @@ names occur more than once; the newest hides the others at the keyboard.
 | `:` `.` | *keyboard* begin a text definition. |
 | `;` `,` | *keyboard* end a text definition. |
 | `IC` | Address of the code pointer. |
-| `Â¢` `OPERATION` | *keyboard* begin a machine-code definition. |
+| `¢` `OPERATION` | *keyboard* begin a machine-code definition. |
 | `ENTRY` | Create a dictionary entry from the next word. |
 | `INTEGER` | Variable; hidden at the keyboard by `INTERPRET`. |
 | `INC` | *keyboard* `( addr -- x+1 )`. |
@@ -577,20 +577,20 @@ names occur more than once; the newest hides the others at the keyboard.
 
 | Lines | Words |
 |-------|-------|
-| 9â€“38 | Assembler: `DEP DEPOSIT INST LD ST ADD SUB MUL DIV LX SX MX B BL BSI XIO X1 X2 X3 MDM ZERO XCH I L LONG STORE LOAD CALL ACC GDEP GOR GAND GWAIT REL RELS BASE BASA TOD TOM TXD TAD TXM ZF LF FS LS SS LSI SSI MS RETURN` |
+| 9–38 | Assembler: `DEP DEPOSIT INST LD ST ADD SUB MUL DIV LX SX MX B BL BSI XIO X1 X2 X3 MDM ZERO XCH I L LONG STORE LOAD CALL ACC GDEP GOR GAND GWAIT REL RELS BASE BASA TOD TOM TXD TAD TXM ZF LF FS LS SS LSI SSI MS RETURN` |
 | 42 | `CONSTANT` |
-| 46â€“60 | `REVERT TOP DUP VALUE DROP RAISE SWAP MSI + AND DISP - MINUS / *` |
-| 62â€“70 | `PUSH PULL STACK LITS VECTOR XS TRANSIENT EXECUTE` |
-| 72â€“89 | Control: `BACK MARK LOOP START STOP CONDITION NONZERO FALSE EVEN IF THEN ELSE POSITIVE NEGATIVE EQUAL NOT` |
-| 90â€“96 | Multitasking: `PROGRAM QUEUE ENQUEUE REACTIVATE BNZ` |
-| 98â€“108 | `BUFFER EXCHANGE CLEAR NOP ALIGN GXIO WTC FILL DATA` |
-| 112â€“133 | Keyboard: `CSKB CSCP A RESTORE CONTINUE READY CHA CHARACTER ACCEPT CONSOLE` |
-| 135â€“145 | Typewriter: `TYP RED BLACK RIBBON TYPE MESSAGE ALPHA REPLY` |
-| 147â€“170 | Disk: `D QUERY DONE HOME IN BZ M CS ZLT TS TM TR TA ST MT RT AT LT FIXUP CYLINDER SECTOR WRITE CHARACTER REP` |
-| 173â€“182 | Text: `FILL BLANK LIZ ' (` |
+| 46–60 | `REVERT TOP DUP VALUE DROP RAISE SWAP MSI + AND DISP - MINUS / *` |
+| 62–70 | `PUSH PULL STACK LITS VECTOR XS TRANSIENT EXECUTE` |
+| 72–89 | Control: `BACK MARK LOOP START STOP CONDITION NONZERO FALSE EVEN IF THEN ELSE POSITIVE NEGATIVE EQUAL NOT` |
+| 90–96 | Multitasking: `PROGRAM QUEUE ENQUEUE REACTIVATE BNZ` |
+| 98–108 | `BUFFER EXCHANGE CLEAR NOP ALIGN GXIO WTC FILL DATA` |
+| 112–133 | Keyboard: `CSKB CSCP A RESTORE CONTINUE READY CHA CHARACTER ACCEPT CONSOLE` |
+| 135–145 | Typewriter: `TYP RED BLACK RIBBON TYPE MESSAGE ALPHA REPLY` |
+| 147–170 | Disk: `D QUERY DONE HOME IN BZ M CS ZLT TS TM TR TA ST MT RT AT LT FIXUP CYLINDER SECTOR WRITE CHARACTER REP` |
+| 173–182 | Text: `FILL BLANK LIZ ' (` |
 | 183 | `$` |
-| 184â€“214 | Files: `FILE LINE POSITION FILL L RELATIVE T EXAMINE EMPLACE S SV MOVE COMPARE SEARCH CREATE WARN ACTIVATE DELETE SEC STRAIGHT SET INTERPRET RETRIEVE` |
-| 216â€“220 | `XT FORGET REMEMBER` |
+| 184–214 | Files: `FILE LINE POSITION FILL L RELATIVE T EXAMINE EMPLACE S SV MOVE COMPARE SEARCH CREATE WARN ACTIVATE DELETE SEC STRAIGHT SET INTERPRET RETRIEVE` |
+| 216–220 | `XT FORGET REMEMBER` |
 | restored | `DIGITS SHOW` |
 
 Words with uncertain purpose:
