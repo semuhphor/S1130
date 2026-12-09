@@ -6,12 +6,15 @@ namespace S1130.SystemObjects.Utility
 	/// Maps host (ASCII) characters to the words the 1130 console keyboard delivers: IBM card code
 	/// (Functional Characteristics Appendix A; e.g. 'A' = /9000) or a function-key bit.
 	/// The keyboard has no lower case, so letters are folded to upper case. Follows the C simulator's
-	/// ascii_to_conin table, including /0001 for the space bar.
+	/// ascii_to_conin table, except for the space bar (see <see cref="Space"/>).
 	/// </summary>
 	public static class ConsoleKeyboardCodes
 	{
-		/// <summary>Space bar: no punches, flagged with bit 15 so it differs from "no key".</summary>
-		public const ushort Space = 0x0001;
+		/// <summary>
+		/// Space bar: no punches, /0000. The C simulator uses /0001, but DMS's TYPE0 takes bit 15 for its
+		/// erase-field test (it shifts the word left 13), and the HOLL table and 1130 Forth's keyboard table list blank as /0000.
+		/// </summary>
+		public const ushort Space = 0x0000;
 
 		private static readonly Dictionary<char, ushort> Keys = new Dictionary<char, ushort>
 		{

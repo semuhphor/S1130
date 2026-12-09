@@ -61,8 +61,28 @@ namespace S1130.SystemObjects.Devices
 		private int _wcAddress;												// word-count address latched from the IOCC
 		private ulong _opStarted;											// instruction count when the current operation started
 
-		/// <summary>Instructions the CPU runs before a started operation completes (immediately while the CPU waits).</summary>
-		public const int OperationDelay = 10;
+		/*
+		 * Timing (IBM 1130 Functional Characteristics, "Disk Storage"): the access arm moves two cylinders per
+		 * 15 ms increment and then settles for 22.5 ms (7.5N + 22.5 ms); a sector is read or written in 30 ms on
+		 * average (20 ms rotational delay plus the transfer). Time is counted in executed instructions at
+		 * InstructionsPerMillisecond, the scale the printers use (an 1132 drum character, ~10 ms, is 1250).
+		 * While the CPU waits an operation completes at once. Realistic times matter: DMS relies on them, e.g.
+		 * DUP EXIT moves its loader over the 1132 print buffer without waiting for a line still printing.
+		 */
+
+		/// <summary>Instructions the emulated CPU executes per millisecond of device time.</summary>
+		public const int InstructionsPerMillisecond = 125;
+
+		/// <summary>Instructions an initiate read or write takes: average rotational delay plus the sector transfer (30 ms).</summary>
+		public int TransferDelay { get; set; } = 30 * InstructionsPerMillisecond;
+
+		/// <summary>Instructions per two-cylinder access increment (15 ms).</summary>
+		public int SeekIncrementDelay { get; set; } = 15 * InstructionsPerMillisecond;
+
+		/// <summary>Instructions for the access arm to settle after the last increment (22.5 ms).</summary>
+		public int SeekSettleDelay { get; set; } = 45 * InstructionsPerMillisecond / 2;
+
+		private int _opDelay;												// instructions the current operation takes
 
 		public Device2310(ICpu cpu, int driveNumber = 0)					// constructor cpu and drive number (0-4)		
 		{
@@ -191,6 +211,7 @@ namespace S1130.SystemObjects.Devices
 			_complete = false;
 			_busy = true;
 			_opStarted = CpuInstance.InstructionCount;
+			_opDelay = (Math.Abs(_seekOffset) + 1) / 2 * SeekIncrementDelay + SeekSettleDelay;
 			_seeking = true;
 		}
 
@@ -211,6 +232,7 @@ namespace S1130.SystemObjects.Devices
 			_busy = true;
 			_seeking = false;
 			_opStarted = CpuInstance.InstructionCount;
+			_opDelay = TransferDelay;
 			_reading = true;
 		}
 
@@ -236,6 +258,7 @@ namespace S1130.SystemObjects.Devices
 			_busy = true;
 			_seeking = false;
 			_opStarted = CpuInstance.InstructionCount;
+			_opDelay = TransferDelay;
 			_writing = true;
 		}
 
@@ -299,7 +322,7 @@ namespace S1130.SystemObjects.Devices
 		private bool OperationIsDue() =>
 			CpuInstance.IgnoreInstructionCount
 			|| CpuInstance.Wait
-			|| CpuInstance.InstructionCount - _opStarted >= OperationDelay;
+			|| CpuInstance.InstructionCount - _opStarted >= (ulong)_opDelay;
 
 		// Ends a read or write: flags complete (and a data error for a bad word count), then interrupts.
 		private void FinishTransfer()

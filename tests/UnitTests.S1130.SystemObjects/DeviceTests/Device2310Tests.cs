@@ -2,6 +2,7 @@ using System;
 using Xunit;
 using S1130.SystemObjects;
 using S1130.SystemObjects.Devices;
+using S1130.SystemObjects.Instructions;
 
 namespace UnitTests.S1130.SystemObjects.DeviceTests
 {
@@ -105,6 +106,74 @@ namespace UnitTests.S1130.SystemObjects.DeviceTests
 			Assert.NotNull(_2310.ActiveInterrupt);                          // and the op completed
 			Assert.Equal(Device2310.DataError | Device2310.OperationComplete | Device2310.AtCylZero, Sense(_2310, 1));
 			Assert.Equal(Device2310.AtCylZero, Sense(_2310));               // reset cleared both bits
+		}
+
+		[Fact]
+		public void Timing_DefaultsFollowTheIbmDiskTimes()             // 30 ms per sector, 15 ms per 2 cylinders, 22.5 ms settle
+		{
+			BeforeEachTest();
+			Assert.Equal(30 * Device2310.InstructionsPerMillisecond, _2310.TransferDelay);
+			Assert.Equal(15 * Device2310.InstructionsPerMillisecond, _2310.SeekIncrementDelay);
+			Assert.Equal(45 * Device2310.InstructionsPerMillisecond / 2, _2310.SeekSettleDelay);
+		}
+
+		[Fact]
+		public void Read_CompletesAfterTransferDelayInstructions()      // a read is not instant
+		{
+			BeforeEachTest();
+			StartDriveAndTestReady();
+			InsCpu.IgnoreInstructionCount = false;
+			_2310.TransferDelay = 3;
+			InitiateRead(_2310, 0x1000, 3, false, 0);
+			InsCpu[0x1002] = 0xabcd;
+			ExecuteInstructions(2);
+			_2310.Run();
+			Assert.Null(_2310.ActiveInterrupt);                             // still reading
+			Assert.Equal(0xabcd, InsCpu[0x1002]);
+			ExecuteInstructions(1);
+			_2310.Run();
+			Assert.NotNull(_2310.ActiveInterrupt);                          // done after TransferDelay instructions
+			Assert.Equal(1, InsCpu[0x1002]);
+		}
+
+		[Fact]
+		public void Seek_TakesOneIncrementPerTwoCylindersPlusSettle()   // 7.5N + 22.5 ms, N rounded up to even
+		{
+			BeforeEachTest();
+			StartDriveAndTestReady();
+			InsCpu.IgnoreInstructionCount = false;
+			_2310.SeekIncrementDelay = 10;
+			_2310.SeekSettleDelay = 5;
+			IssueControl(_2310, 3, Device2310.SeekForward);                 // 3 cylinders = 2 increments: 25 instructions
+			ExecuteInstructions(24);
+			_2310.Run();
+			Assert.Null(_2310.ActiveInterrupt);                             // arm still moving
+			ExecuteInstructions(1);
+			_2310.Run();
+			Assert.NotNull(_2310.ActiveInterrupt);
+			Assert.Equal(Device2310.OperationComplete, Sense(_2310, 1));    // at cylinder 3
+		}
+
+		[Fact]
+		public void Read_CompletesAtOnceWhileTheCpuWaits()              // nothing can race the drive during a wait
+		{
+			BeforeEachTest();
+			StartDriveAndTestReady();
+			InsCpu.IgnoreInstructionCount = false;
+			InsCpu.Wait = true;
+			InitiateRead(_2310, 0x1000, 3, false, 0);
+			_2310.Run();
+			Assert.NotNull(_2310.ActiveInterrupt);
+			Assert.Equal(1, InsCpu[0x1002]);
+		}
+
+		private void ExecuteInstructions(int count)
+		{
+			for (var i = 0; i < count; i++)
+			{
+				InstructionBuilder.BuildShortAtIar(OpCodes.Load, 0, 0, InsCpu);
+				InsCpu.ExecuteInstruction();
+			}
 		}
 
 		[Fact]

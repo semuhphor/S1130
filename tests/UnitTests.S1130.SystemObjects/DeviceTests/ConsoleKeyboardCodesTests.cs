@@ -11,7 +11,7 @@ namespace UnitTests.S1130.SystemObjects.DeviceTests
 		[InlineData('Z', 0x2010)]
 		[InlineData('0', 0x2000)]
 		[InlineData('9', 0x0010)]
-		[InlineData(' ', 0x0001)]
+		[InlineData(' ', 0x0000)]                                    // blank column, as in the HOLL table (not the C simulator's /0001)
 		[InlineData('.', 0x8420)]
 		[InlineData(':', 0x0820)]
 		[InlineData('\'', 0x0120)]
